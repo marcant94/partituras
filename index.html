@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnotaNotas — lee partituras sin contar desde el Do</title>
+<link rel="stylesheet" href="styles.css">
+<script src="lib/opensheetmusicdisplay.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+</head>
+<body>
+<header class="app-header">
+  <h1>🎹 AnotaNotas</h1>
+  <p class="subtitle">Sube tu partitura y escribe el nombre de cada nota junto a ella. Sin contar desde el Do grave.</p>
+</header>
+
+<main>
+  <section class="controls" id="controls">
+    <div class="control-group">
+      <label class="file-btn">
+        📂 Elegir partitura (.musicxml, .xml, .mxl)
+        <input type="file" id="file-input" accept=".musicxml,.xml,.mxl" hidden>
+      </label>
+      <label for="library-select">Biblioteca:</label>
+      <select id="library-select">
+        <option value="">— Elige una partitura —</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="lang-select">Nombres:</label>
+      <select id="lang-select">
+        <option value="es" selected>Do, Re, Mi… (español)</option>
+        <option value="en">C, D, E… (inglés)</option>
+        <option value="both">Do/C (ambos)</option>
+      </select>
+      <label class="check">
+        <input type="checkbox" id="octave-check"> Mostrar octava (Do4)
+      </label>
+      <label class="check">
+        <input type="checkbox" id="guide-check" checked> Mostrar líneas guía
+      </label>
+      <label class="check" id="lyrics-label" hidden>
+        <input type="checkbox" id="lyrics-check" checked> Mostrar letra
+      </label>
+    </div>
+
+    <div class="control-group">
+      <button id="zoom-out" type="button" title="Reducir">A−</button>
+      <button id="zoom-in" type="button" title="Ampliar">A+</button>
+      <button id="print-btn" type="button" disabled>🖨️ Imprimir / PDF</button>
+      <button id="svg-btn" type="button" disabled>⬇️ Descargar SVG</button>
+    </div>
+  </section>
+
+  <div id="info" class="info" hidden></div>
+
+  <section id="osmd-container" class="score"></section>
+
+  <details class="help">
+    <summary>¿Cómo consigo el MusicXML desde MuseScore? ¿Cómo añado piezas a la biblioteca?</summary>
+    <ol>
+      <li>Abre la partitura en musescore.com.</li>
+      <li>Si el autor permite la descarga, pulsa <em>Download</em> y elige <strong>MusicXML</strong> (o <strong>MuseScore</strong> y expórtalo tú a MusicXML desde la app).</li>
+      <li>Sube ese fichero aquí con el botón 📂, o guárdalo en la carpeta <code>scores/</code> y añádelo a <code>scores/library.json</code> para tenerlo en el desplegable de biblioteca.</li>
+    </ol>
+    <p class="note">La descarga automática desde musescore.com está bloqueada por su protección anti-bots y requiere cuenta; por eso el primer paso es manual. Solo usa partituras con descarga permitida o propias.</p>
+  </details>
+</main>
+
+<footer>
+  <p>AnotaNotas · MVP · Las partituras se procesan en tu navegador, no salen de tu máquina.</p>
+</footer>
+
+<script src="app.js?v=20261223b"></script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+:root {
+  --bg: #faf7f0;
+  --ink: #2b2b2b;
+  --accent: #b3541e;
+  --card: #ffffff;
+  --border: #e3d9c6;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.app-header {
+  text-align: center;
+  padding: 1.5rem 1rem 0.5rem;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.subtitle {
+  color: #6b5d4f;
+  margin: 0.4rem 0 0;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.9rem;
+  margin: 1rem 0;
+}
+
+.control-group {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.file-btn, button, select {
+  font-size: 0.95rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  cursor: pointer;
+}
+
+.file-btn {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.check {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.info {
+  background: #eef6e8;
+  border: 1px solid #bcd9a8;
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  margin-bottom: 0.8rem;
+}
+
+.info.error {
+  background: #fbe9e7;
+  border-color: #e0a49e;
+}
+
+.score {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+  min-height: 300px;
+  overflow-x: auto;
+}
+
+.score svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.note-label {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  fill: #b3541e;
+}
+
+.note-guide {
+  stroke: #b3541e;
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+
+.help {
+  margin-top: 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+}
+
+.help .note {
+  color: #6b5d4f;
+  font-size: 0.9rem;
+}
+
+footer {
+  text-align: center;
+  color: #8a7a68;
+  font-size: 0.85rem;
+  padding-bottom: 2rem;
+}
+
+@media print {
+  .controls, .app-header .subtitle, .help, footer, #info {
+    display: none;
+  }
+  .score {
+    border: none;
+  }
+}

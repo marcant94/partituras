@@ -1,0 +1,28 @@
+{
+    "scores": [
+        {
+            "file": "himno-de-espana.mxl",
+            "title": "Himno de España",
+            "composer": "Francisco Grau",
+            "level": "Intermedio"
+        },
+        {
+            "file": "the-entertainer.mxl",
+            "title": "The Entertainer",
+            "composer": "Scott Joplin",
+            "level": "Fácil"
+        },
+        {
+            "file": "viva-la-vida-coldplay.mxl",
+            "title": "Viva la vida",
+            "composer": "Coldplay",
+            "level": "Fácil"
+        },
+        {
+            "file": "symphony-no-5-beethoven-easy-piano.mxl",
+            "title": "5ª Sinfonía",
+            "composer": "Ludwig van Beethoven",
+            "level": "Fácil"
+        }
+    ]
+}
