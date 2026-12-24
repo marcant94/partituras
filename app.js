@@ -436,6 +436,55 @@
     // adicionales, textos musicales…). Las etiquetas se colocan fuera de
     // ese bloque para no pisar nunca una nota.
     staveBands.sort(function (a, b) { return a.top - b.top; });
+
+    // Bloques de 2 pentagramas: en cada par, el primero (arriba) lleva los
+    // nombres encima y el segundo (abajo) los lleva debajo, sin depender
+    // de la clave (hay pianos con la mano izquierda en clave de sol).
+    // Con más pentagramas se repite el patrón 1-A/2-B, 3-A/4-B...
+    var bandAbove = [];
+    (function () {
+      var n = staveBands.length;
+      if (!n) {
+        return;
+      }
+      var sizes = [];
+      try {
+        var pages = (osmd.GraphicSheet && osmd.GraphicSheet.MusicPages) || [];
+        for (var pi3 = 0; pi3 < pages.length; pi3++) {
+          var systems3 = pages[pi3].MusicSystems || [];
+          for (var si5 = 0; si5 < systems3.length; si5++) {
+            var sls3 = systems3[si5].StaffLines || [];
+            if (sls3.length) {
+              sizes.push(sls3.length);
+            }
+          }
+        }
+      } catch (e) { sizes = []; }
+      var total = 0;
+      for (var t = 0; t < sizes.length; t++) {
+        total += sizes[t];
+      }
+      if (total === n) {
+        var bi3 = 0;
+        for (var s2 = 0; s2 < sizes.length; s2++) {
+          for (var o2 = 0; o2 < sizes[s2]; o2++) {
+            bandAbove[bi3++] = (o2 % 2) === 0;
+          }
+        }
+        return;
+      }
+      // Fallback geométrico: separar sistemas por el hueco vertical.
+      var bh = Math.max(8, staveBands[0].bottom - staveBands[0].top);
+      var gapLimit = bh * 5;
+      var order = 0;
+      for (var i2 = 0; i2 < n; i2++) {
+        if (i2 > 0 && staveBands[i2].top - staveBands[i2 - 1].bottom > gapLimit) {
+          order = 0;
+        }
+        bandAbove[i2] = (order % 2) === 0;
+        order++;
+      }
+    })();
     var inkExt = staveBands.map(function () { return { top: Infinity, bottom: -Infinity }; });
     try {
       var svgRoot2 = container.querySelector("svg");
@@ -540,8 +589,8 @@
     } catch (e) { /* usa el contenedor */ }
 
     // Colocación por FILAS sobre la banda libre de cada pentagrama:
-    //  - clave de sol: por ENCIMA de toda la tinta de su pentagrama.
-    //  - clave de fa: por DEBAJO de toda la tinta de su pentagrama.
+    //  - 1er pentagrama del bloque (arriba): por ENCIMA de su tinta.
+    //  - 2º pentagrama del bloque (abajo): por DEBAJO de su tinta.
     // Las filas comparten Y exacta y una separación constante (medida en
     // unidades del pentagrama para que aguante el zoom).
     var obstacles = [];
@@ -576,12 +625,16 @@
       var laneStep = Math.max(18 * s, (pl.ub ? pl.ub.h * s : LABEL_H) + 3);
 
       var bandIdx = bandIndexForRect(pl.anchorRect);
+      var above = (bandIdx >= 0 && bandAbove[bandIdx] !== undefined)
+        ? bandAbove[bandIdx]
+        : pl.above;
+      pl.above = above;
       var anchorCx = pl.anchorRect ? (pl.anchorRect.left + pl.anchorRect.width / 2) : 0;
       var bandTop = bandIdx >= 0 ? staveBands[bandIdx].top : (pl.anchorRect ? pl.anchorRect.top : 0);
       var inkTop = bandIdx >= 0 ? inkExt[bandIdx].top : bandTop;
       var inkBottom = bandIdx >= 0 ? inkExt[bandIdx].bottom : bandTop + 40;
       var lane = 0;
-      if (pl.above) {
+      if (above) {
         // Límite superior: tinta del pentagrama de arriba (o cabecera).
         var limit = bandIdx > 0 ? inkExt[bandIdx - 1].bottom + GAP : headerBottom() + GAP;
         var baseY = inkTop - GAP - botOff; // baseline de la fila 0
@@ -673,25 +726,31 @@
           blocked.push(hit3);
         }
         // Une tramos contiguos no bloqueados.
+        var drawGuideRun = function (tA, tB) {
+          if (!(tB > tA)) {
+            return;
+          }
+          var line2 = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          line2.setAttribute("class", "note-guide");
+          line2.setAttribute("x1", pl.ax + (gx2 - pl.ax) * tA);
+          line2.setAttribute("y1", pl.ay + (gy2 - pl.ay) * tA);
+          line2.setAttribute("x2", pl.ax + (gx2 - pl.ax) * tB);
+          line2.setAttribute("y2", pl.ay + (gy2 - pl.ay) * tB);
+          layer.appendChild(line2);
+        };
         var runStart = -1;
         for (var si4 = 0; si4 <= N; si4++) {
-          var isFree = si4 <= N && !blocked[si4];
+          var isFree = !blocked[si4];
           if (isFree && runStart < 0) {
             runStart = si4;
           } else if (!isFree && runStart >= 0) {
-            var tA = runStart / N;
-            var tB = (si4 - 1) / N;
-            if (tB > tA) {
-              var line2 = document.createElementNS("http://www.w3.org/2000/svg", "line");
-              line2.setAttribute("class", "note-guide");
-              line2.setAttribute("x1", pl.ax + (gx2 - pl.ax) * tA);
-              line2.setAttribute("y1", pl.ay + (gy2 - pl.ay) * tA);
-              line2.setAttribute("x2", pl.ax + (gx2 - pl.ax) * tB);
-              line2.setAttribute("y2", pl.ay + (gy2 - pl.ay) * tB);
-              layer.appendChild(line2);
-            }
+            drawGuideRun(runStart / N, (si4 - 1) / N);
             runStart = -1;
           }
+        }
+        // Cierre del último tramo libre (si la guía acaba en zona libre).
+        if (runStart >= 0) {
+          drawGuideRun(runStart / N, 1);
         }
       }
       var text = document.createElementNS("http://www.w3.org/2000/svg", "text");
@@ -749,6 +808,253 @@
       currentZoom = Math.max(0.4, currentZoom * (avail / w));
       osmd.Zoom = currentZoom;
       osmd.render();
+    }
+  }
+
+  // Quita pentagramas vacíos de un MusicXML: algunas partituras declaran
+  // varios pentagramas (p. ej. 6) pero solo usan unos pocos; el resto son
+  // pentagramas en blanco que descolocan la lectura y las anotaciones.
+  // Detectamos los pentagramas con alguna nota con altura y rehacemos el
+  // XML con esos pentagramas renumerados 1..K (sin <backup> huérfanos).
+  function trimEmptyStaves(xmlText) {
+    try {
+      var doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      if (!doc || doc.getElementsByTagName("parsererror").length) {
+        return xmlText;
+      }
+      var parts = Array.prototype.slice.call(doc.getElementsByTagName("part"));
+      var changed = false;
+
+      parts.forEach(function (part) {
+        var maxStaves = 1;
+        Array.prototype.slice.call(part.getElementsByTagName("staves")).forEach(function (st) {
+          var n = parseInt((st.textContent || "").trim(), 10);
+          if (n > maxStaves) {
+            maxStaves = n;
+          }
+        });
+        if (maxStaves <= 1) {
+          return;
+        }
+
+        var used = {};
+        Array.prototype.slice.call(part.getElementsByTagName("note")).forEach(function (note) {
+          var hasSound = false;
+          for (var ci = 0; ci < note.children.length; ci++) {
+            var ntag = note.children[ci].tagName;
+            if (ntag === "pitch" || ntag === "unpitched") {
+              hasSound = true;
+              break;
+            }
+          }
+          if (!hasSound) {
+            return;
+          }
+          var num = 1;
+          for (var cj = 0; cj < note.children.length; cj++) {
+            if (note.children[cj].tagName === "staff") {
+              num = parseInt(note.children[cj].textContent, 10) || 1;
+              break;
+            }
+          }
+          if (num >= 1 && num <= maxStaves) {
+            used[num] = true;
+          }
+        });
+        var usedNums = Object.keys(used).map(Number).sort(function (a, b) { return a - b; });
+        if (usedNums.length === 0 || usedNums.length === maxStaves) {
+          return;
+        }
+        var map = {};
+        usedNums.forEach(function (n, idx) { map[n] = idx + 1; });
+        var keptCount = usedNums.length;
+        changed = true;
+
+        function childByTag(el, tag) {
+          for (var i = 0; i < el.children.length; i++) {
+            if (el.children[i].tagName === tag) {
+              return el.children[i];
+            }
+          }
+          return null;
+        }
+        function staffNumberOf(el) {
+          var st = childByTag(el, "staff");
+          if (!st) {
+            return 1;
+          }
+          var n = parseInt(st.textContent, 10);
+          return isNaN(n) ? 1 : n;
+        }
+
+        // <attributes>: actualizar <staves> y renumerar/borrar clefs.
+        Array.prototype.slice.call(part.getElementsByTagName("attributes")).forEach(function (attr) {
+          Array.prototype.slice.call(attr.children).forEach(function (child) {
+            var tag = child.tagName;
+            if (tag === "staves") {
+              child.textContent = String(keptCount);
+            } else if (tag === "clef" || tag === "staff-details") {
+              var attrNum = child.getAttribute("number");
+              var num = attrNum ? (parseInt(attrNum, 10) || 1) : 1;
+              if (map[num] === undefined) {
+                attr.removeChild(child);
+              } else {
+                child.setAttribute("number", String(map[num]));
+              }
+            }
+          });
+        });
+
+        // <print><staff-layout number="N">: quitar los pentagramas no usados.
+        Array.prototype.slice.call(part.getElementsByTagName("staff-layout")).forEach(function (layout) {
+          var attrNum = layout.getAttribute("number");
+          var num = attrNum ? (parseInt(attrNum, 10) || 1) : 1;
+          if (map[num] === undefined) {
+            if (layout.parentNode) {
+              layout.parentNode.removeChild(layout);
+            }
+          } else {
+            layout.setAttribute("number", String(map[num]));
+          }
+        });
+
+        // Rehacer cada compás: los pentagramas van en bloques separados por
+        // <backup>; quitamos los bloques de pentagramas no usados y
+        // conservamos/renumeramos el resto.
+        Array.prototype.slice.call(part.getElementsByTagName("measure")).forEach(function (measure) {
+          var kids = Array.prototype.slice.call(measure.children);
+          var segments = [];
+          var cur = { nodes: [], backup: null };
+          kids.forEach(function (ch) {
+            if (ch.tagName === "backup") {
+              segments.push(cur);
+              cur = { nodes: [], backup: ch };
+            } else {
+              cur.nodes.push(ch);
+            }
+          });
+          segments.push(cur);
+
+          var needsRebuild = false;
+          segments.forEach(function (seg) {
+            seg.nodes.forEach(function (node) {
+              if (node.tagName === "note" && map[staffNumberOf(node)] === undefined) {
+                needsRebuild = true;
+              }
+              if (node.tagName === "direction") {
+                var dstaff = childByTag(node, "staff");
+                if (dstaff && map[parseInt(dstaff.textContent, 10)] === undefined) {
+                  needsRebuild = true;
+                }
+              }
+            });
+          });
+
+          if (!needsRebuild) {
+            segments.forEach(function (seg) {
+              seg.nodes.forEach(function (node) {
+                if (node.tagName === "note" || node.tagName === "direction" ||
+                    node.tagName === "harmony" || node.tagName === "figured-bass") {
+                  var st = childByTag(node, "staff");
+                  if (st) {
+                    var n = parseInt(st.textContent, 10);
+                    if (map[n] !== undefined) {
+                      st.textContent = String(map[n]);
+                    }
+                  }
+                }
+              });
+            });
+            return;
+          }
+
+          var out = [];
+          var musicEmitted = false;
+          var prevMusicDuration = 0;
+
+          function durationOfSeg(seg) {
+            for (var di = 0; di < seg.nodes.length; di++) {
+              var node = seg.nodes[di];
+              if (node.tagName === "note") {
+                var d = childByTag(node, "duration");
+                if (d) {
+                  return parseInt(d.textContent, 10) || 0;
+                }
+              }
+            }
+            return 0;
+          }
+
+          segments.forEach(function (seg) {
+            var kept = [];
+            var hasMusic = false;
+            seg.nodes.forEach(function (node) {
+              var tag = node.tagName;
+              if (tag === "note") {
+                var num = staffNumberOf(node);
+                if (map[num] === undefined) {
+                  return;
+                }
+                var stEl = childByTag(node, "staff");
+                if (stEl) {
+                  stEl.textContent = String(map[num]);
+                }
+                kept.push(node);
+                hasMusic = true;
+              } else if (tag === "direction" || tag === "harmony" || tag === "figured-bass") {
+                var stEl2 = childByTag(node, "staff");
+                if (stEl2) {
+                  var n2 = parseInt(stEl2.textContent, 10) || 1;
+                  if (map[n2] === undefined) {
+                    return;
+                  }
+                  stEl2.textContent = String(map[n2]);
+                }
+                kept.push(node);
+              } else {
+                kept.push(node);
+              }
+            });
+
+            if (hasMusic) {
+              if (musicEmitted) {
+                if (seg.backup) {
+                  out.push(seg.backup);
+                } else if (prevMusicDuration > 0) {
+                  var bk = doc.createElement("backup");
+                  var dur = doc.createElement("duration");
+                  dur.textContent = String(prevMusicDuration);
+                  bk.appendChild(dur);
+                  out.push(bk);
+                }
+              }
+              Array.prototype.push.apply(out, kept);
+              prevMusicDuration = durationOfSeg(seg);
+              musicEmitted = true;
+            } else {
+              Array.prototype.push.apply(out, kept);
+            }
+          });
+
+          while (measure.firstChild) {
+            measure.removeChild(measure.firstChild);
+          }
+          out.forEach(function (node) {
+            measure.appendChild(node);
+          });
+        });
+      });
+
+      if (!changed) {
+        return xmlText;
+      }
+      var serialized = new XMLSerializer().serializeToString(doc);
+      if (!/^\s*<\?xml/i.test(serialized)) {
+        serialized = '<?xml version="1.0" encoding="UTF-8"?>\n' + serialized;
+      }
+      return serialized;
+    } catch (e) {
+      return xmlText;
     }
   }
 
@@ -812,7 +1118,7 @@
     });
   }
 
-  function loadScore(data, filename) {
+  function loadScore(data, filename, fallbackTitle, titleOverride) {
     clearInfo();
     showInfo("Cargando " + filename + "…");
     if (!osmd) {
@@ -821,7 +1127,9 @@
         backend: "svg",
         drawTitle: true,
         drawSubtitle: true,
-        drawComposer: true
+        // El compositor/autor no aporta nada aquí y ocupa sitio en la
+        // cabecera: el nombre ya está en el selector de biblioteca.
+        drawComposer: false
       });
       // Reserva espacio para la banda de nombres encima de cada pentagrama:
       // más separación entre sistemas y más margen superior.
@@ -831,6 +1139,16 @@
         rules.PageTopMargin += 12;
       } catch (e) { /* reglas no disponibles */ }
     }
+    // Restaurar opciones de cabecera en cada carga (una carga anterior
+    // pudo haberlas desactivado).
+    try {
+      osmd.DrawTitle = true;
+      osmd.DrawSubtitle = true;
+      osmd.DrawComposer = false;
+    } catch (e) { /* opciones no disponibles */ }
+    var titleFallback = (fallbackTitle !== undefined && fallbackTitle !== null)
+      ? String(fallbackTitle)
+      : "";
     var isMxl = /\.mxl$/i.test(filename);
     var loadPromise;
     if (isMxl) {
@@ -839,13 +1157,34 @@
           return zip.file(entry).async("string");
         });
       }).then(function (xmlText) {
-        return osmd.load(xmlText);
+        return osmd.load(trimEmptyStaves(xmlText), titleFallback);
       });
     } else {
       var text = (typeof data === "string") ? data : new TextDecoder().decode(data);
-      loadPromise = osmd.load(text);
+      loadPromise = osmd.load(trimEmptyStaves(text), titleFallback);
     }
     loadPromise.then(function () {
+      try {
+        if (osmd.Sheet) {
+          // En la biblioteca manda el título curado de library.json (los
+          // XML a veces traen títulos/autores que no corresponden).
+          if (titleOverride && (osmd.Sheet.TitleString || "") !== titleOverride) {
+            osmd.Sheet.TitleString = String(titleOverride);
+            if (typeof osmd.updateGraphic === "function") {
+              osmd.updateGraphic();
+            }
+          }
+          // Si no hay título alguno, no debe quedar "Untitled Score" ni
+          // un hueco reservado para título.
+          if (!(osmd.Sheet.TitleString || "").trim()) {
+            osmd.DrawTitle = false;
+            osmd.DrawSubtitle = false;
+            if (typeof osmd.updateGraphic === "function") {
+              osmd.updateGraphic();
+            }
+          }
+        }
+      } catch (e) { /* sin título que ajustar */ }
       currentZoom = 1;
       osmd.Zoom = currentZoom;
       osmd.render();
@@ -923,10 +1262,10 @@
       }
       var isMxl = /\.mxl$/i.test(entry.file);
       return (isMxl ? r.arrayBuffer() : r.text()).then(function (data) {
-        return { data: data, name: entry.file.split("/").pop() };
+        return { data: data, name: entry.file.split("/").pop(), title: entry.title };
       });
     }).then(function (loaded) {
-      loadScore(loaded.data, loaded.name);
+      loadScore(loaded.data, loaded.name, loaded.title, loaded.title);
     }).catch(function (err) {
       showInfo("No se pudo cargar de la biblioteca: " + err.message, true);
     });
